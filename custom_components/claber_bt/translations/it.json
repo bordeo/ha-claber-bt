@@ -34,5 +34,12 @@
     "abort": {
       "options_only_hydro": "Le opzioni comando sono disponibili solo per voci hydro (Hydro-4 BT, Controller-4 BT, Elettra-BT)."
     }
+  },
+  "entity": {
+    "switch": {
+      "winter_storage": {
+        "name": "Rimessaggio invernale"
+      }
+    }
   }
 }

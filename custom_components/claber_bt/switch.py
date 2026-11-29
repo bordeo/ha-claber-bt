@@ -10,6 +10,7 @@ import logging
 from typing import Any
 
 from homeassistant.components.switch import SwitchEntity
+from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.device_registry import CONNECTION_BLUETOOTH, DeviceInfo
@@ -31,6 +32,13 @@ from .const import (
 from .hydro_program_session import async_apply_program_field, async_set_auto_mode
 from .parser import ClaberUpdate
 from .program_store import ProgramStore
+from .winter import (
+    WinterAvailability,
+    advert_snapshot_available,
+    async_set_winter_storage,
+    is_winter_storage,
+    resume_generation,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -54,11 +62,14 @@ async def async_setup_entry(
     entry: ClaberBTConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
+    # Winter storage exists on every device kind, including Rain.
+    entities: list[SwitchEntity] = [ClaberWinterStorageSwitch(hass, entry)]
     if not is_hydro_family(entry.data.get(CONF_DEVICE_KIND)):
+        async_add_entities(entities)
         return
     store = hass.data[DOMAIN][entry.entry_id]
     ps: ProgramStore = store.setdefault("program_store", ProgramStore())
-    entities: list[SwitchEntity] = [ClaberAutoModeSwitch(hass, entry)]
+    entities.append(ClaberAutoModeSwitch(hass, entry))
     for prog in PROGRAM_IDS:
         entities.append(ClaberProgramEnabledSwitch(hass, entry, ps, prog))
         for day in WEEKDAY_KEYS:
@@ -68,7 +79,7 @@ async def async_setup_entry(
     async_add_entities(entities)
 
 
-class _ProgramEntityBase(SwitchEntity):
+class _ProgramEntityBase(WinterAvailability, SwitchEntity):
     _attr_has_entity_name = True
 
     def __init__(
@@ -100,7 +111,9 @@ class _ProgramEntityBase(SwitchEntity):
 
     @property
     def available(self) -> bool:
-        return self._ps.loaded
+        from .winter import gated_available
+
+        return gated_available(self.hass, self._entry.entry_id, self._ps.loaded)
 
     def _prog(self) -> dict[str, Any] | None:
         return self._ps.get(self._program)
@@ -195,7 +208,46 @@ class ClaberProgramStartEnableSwitch(_ProgramEntityBase):
         await self._apply("start", (self._slot, None))
 
 
-class ClaberAutoModeSwitch(SwitchEntity):
+class ClaberWinterStorageSwitch(SwitchEntity):
+    """Per-device winter storage. Stays available so it can be turned off."""
+
+    _attr_has_entity_name = True
+    _attr_translation_key = "winter_storage"
+    _attr_entity_category = EntityCategory.CONFIG
+    _attr_icon = "mdi:snowflake"
+    _attr_should_poll = False
+
+    def __init__(self, hass: HomeAssistant, entry: ClaberBTConfigEntry) -> None:
+        self.hass = hass
+        self._entry = entry
+        address = entry.unique_id
+        assert address is not None
+        self._attr_unique_id = f"{address}_winter_storage"
+        self._attr_device_info = _device_info(entry)
+
+    @property
+    def available(self) -> bool:
+        # Winter storage must not take this switch away; HA's own
+        # added/enabled check still applies.
+        try:
+            return bool(super().available)
+        except AttributeError:
+            return True
+
+    @property
+    def is_on(self) -> bool | None:
+        return is_winter_storage(self.hass, self._entry.entry_id)
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        await async_set_winter_storage(self.hass, self._entry, True)
+        self.async_write_ha_state()
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        await async_set_winter_storage(self.hass, self._entry, False)
+        self.async_write_ha_state()
+
+
+class ClaberAutoModeSwitch(WinterAvailability, SwitchEntity):
     """Global automatic watering (cmd 05). State from advert b[5] bit0."""
 
     _attr_has_entity_name = True
@@ -209,6 +261,7 @@ class ClaberAutoModeSwitch(SwitchEntity):
         self._attr_unique_id = f"{address}_auto_mode"
         self._attr_device_info = _device_info(entry)
         self._is_on: bool | None = None
+        self._applied_generation = -1
         self._unsub = None
 
     async def async_added_to_hass(self) -> None:
@@ -218,9 +271,14 @@ class ClaberAutoModeSwitch(SwitchEntity):
 
         @callback
         def _on_update(update: ClaberUpdate) -> None:
+            if is_winter_storage(self.hass, self._entry.entry_id):
+                return
             if not is_hydro_family(update.device_kind):
                 return
             if update.trustworthy and update.fields:
+                self._applied_generation = resume_generation(
+                    self.hass, self._entry.entry_id
+                )
                 self._is_on = bool(update.fields.get("automatic_watering_enabled"))
                 self.async_write_ha_state()
 
@@ -242,6 +300,12 @@ class ClaberAutoModeSwitch(SwitchEntity):
         if self._unsub:
             self._unsub()
         await super().async_will_remove_from_hass()
+
+    @property
+    def available(self) -> bool:
+        return advert_snapshot_available(
+            self.hass, self._entry.entry_id, self._applied_generation
+        )
 
     @property
     def is_on(self) -> bool | None:

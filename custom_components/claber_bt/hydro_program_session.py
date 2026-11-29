@@ -140,6 +140,9 @@ async def _open_session(
 
 async def async_read_programs(hass: HomeAssistant, entry_id: str) -> dict[str, Any]:
     """User-pressed 'Leggi programmi': one read, no retry."""
+    from .winter import ensure_commands_allowed
+
+    ensure_commands_allowed(hass, entry_id)
     entry = hass.data[DOMAIN][entry_id]["entry"]
     if not is_hydro_family(entry.data.get(CONF_DEVICE_KIND)):
         return {"success": False, "error": "not_hydro"}
@@ -204,6 +207,9 @@ async def async_apply_program_field(
     value: Any,
 ) -> dict[str, Any]:
     """Fresh read → merge one field → validate → 04 → 0B → verify read. No retry."""
+    from .winter import ensure_commands_allowed
+
+    ensure_commands_allowed(hass, entry_id)
     if not LIVE_ENABLED:
         return {"success": False, "error": "writes_disabled"}
 
@@ -337,6 +343,9 @@ async def async_apply_program_fields(
     Fixes card Salva firing N sequential GATT sessions (busy / overwrite / lost
     Programma A enable during 21:47 session).
     """
+    from .winter import ensure_commands_allowed
+
+    ensure_commands_allowed(hass, entry_id)
     if not LIVE_ENABLED:
         return {"success": False, "error": "writes_disabled"}
     if not fields:
@@ -450,6 +459,9 @@ async def async_apply_program_fields(
 
 async def async_set_auto_mode(hass: HomeAssistant, entry_id: str, *, on: bool) -> dict[str, Any]:
     """Toggle automatic irrigation (cmd 05). User action only. No retry."""
+    from .winter import ensure_commands_allowed
+
+    ensure_commands_allowed(hass, entry_id)
     if not LIVE_ENABLED:
         return {"success": False, "error": "writes_disabled"}
 

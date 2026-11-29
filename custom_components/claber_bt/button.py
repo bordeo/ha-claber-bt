@@ -19,6 +19,7 @@ from .const import (
 )
 from .hydro_program_session import async_read_programs
 from .manual_once import execute_command
+from .winter import WinterAvailability
 
 _STOP = ButtonEntityDescription(
     key="stop",
@@ -73,7 +74,7 @@ def _device_info(entry: ClaberBTConfigEntry) -> DeviceInfo:
     )
 
 
-class ClaberStopButton(ButtonEntity):
+class ClaberStopButton(WinterAvailability, ButtonEntity):
     """Global manual stop."""
 
     _attr_has_entity_name = True
@@ -97,7 +98,7 @@ class ClaberStopButton(ButtonEntity):
             getLogger(__name__).warning("claber_bt stop failed: %s", result)
 
 
-class ClaberReadProgramsButton(ButtonEntity):
+class ClaberReadProgramsButton(WinterAvailability, ButtonEntity):
     """Single GATT program read (0B). No periodic/boot reads."""
 
     _attr_has_entity_name = True
@@ -119,7 +120,7 @@ class ClaberReadProgramsButton(ButtonEntity):
             )
 
 
-class ClaberStartProgramButton(ButtonEntity):
+class ClaberStartProgramButton(WinterAvailability, ButtonEntity):
     """Start program A/B now (Cmd 0C). Opens valves immediately."""
 
     _attr_has_entity_name = True

@@ -75,6 +75,8 @@
       readProgramsQ: "Read programs from the device?",
       startProgramNowQ: "Start Program {letter} now?",
       activeLine: "Active · Line {lines}",
+      winterStorage: "Winter storage",
+      winterStorageHint: "This device is in winter storage. Watering controls stay hidden until you turn Winter storage off on the device page.",
       dayLabels: { lun: "Mon", mar: "Tue", mer: "Wed", gio: "Thu", ven: "Fri", sab: "Sat", dom: "Sun" },
       cardDescription: "Claber Hydro-4 / Rain Sensor card",
     },
@@ -118,6 +120,8 @@
       readProgramsQ: "Leggere i programmi dal dispositivo?",
       startProgramNowQ: "Avviare ora Programma {letter}?",
       activeLine: "Attivo · Linea {lines}",
+      winterStorage: "Rimessaggio invernale",
+      winterStorageHint: "Dispositivo in rimessaggio invernale. I comandi di irrigazione restano nascosti finché non disattivi Rimessaggio invernale nella pagina del dispositivo.",
       dayLabels: { lun: "Lun", mar: "Mar", mer: "Mer", gio: "Gio", ven: "Ven", sab: "Sab", dom: "Dom" },
       cardDescription: "Claber Hydro-4 / Rain Sensor, stile app myClaber",
     },
@@ -131,6 +135,8 @@
 /* Keep Claber app light cards even on HA dark themes (explicit tokens, not HA vars). */
 .wrap{background:var(--c-bg);border-radius:var(--r);padding:12px;display:flex;flex-direction:column;gap:12px;color:var(--c-text)}
 .card{background:var(--c-card);border-radius:var(--r);padding:14px 16px;box-shadow:0 1px 2px rgba(0,0,0,.18);color:var(--c-text)}
+.winter{border:1px solid var(--c-blue)}
+.winter .title{color:var(--c-blue)}
 .row{display:flex;align-items:center;gap:12px}
 .grow{flex:1;min-width:0}
 .title{font-weight:700;font-size:18px;line-height:1.2;color:var(--c-text)}
@@ -402,6 +408,8 @@
       ])
         push("sensor", s);
       push("switch", "auto_mode");
+      push("switch", "winter_storage");
+      push("switch", "rimessaggio_invernale");
       push("switch", "programma_a_abilitato");
       push("switch", "programma_b_abilitato");
       push("number", "durata_manuale");
@@ -428,6 +436,8 @@
         push("sensor", "temperature", r);
         push("sensor", "battery", r);
         push("sensor", "last_seen", r);
+        push("switch", "winter_storage", r);
+        push("switch", "rimessaggio_invernale", r);
       }
       return ids;
     }
@@ -515,6 +525,21 @@
     _e(domain, suffix, device) {
       const d = device || this._config.hydro_device;
       return `${domain}.${d}_${suffix}`;
+    }
+
+    _winterOn(device) {
+      if (!this._hass || !this._hass.states) return false;
+      const dev = device || (this._config && this._config.hydro_device);
+      if (!dev) return false;
+      for (const suf of ["winter_storage", "rimessaggio_invernale"]) {
+        const st = this._hass.states[`switch.${dev}_${suf}`];
+        if (st && st.state === "on") return true;
+      }
+      return false;
+    }
+
+    _htmlWinterBanner() {
+      return `<div class="card winter"><div class="title">${this._escape(this._t("winterStorage"))}</div><div class="sub">${this._escape(this._t("winterStorageHint"))}</div></div>`;
     }
 
     _st(eid) {
@@ -1106,6 +1131,20 @@
       const auto = this._on(this._e("switch", "auto_mode"));
       const aOn = this._on(this._e("switch", "programma_a_abilitato"));
       const bOn = this._on(this._e("switch", "programma_b_abilitato"));
+      if (this._winterOn()) {
+        return `
+        <div class="card">
+          <div class="row">
+            ${this._htmlDevThumb(IMG.hydro4, this._config.name || "Hydro-4 BT", this._hydroDeviceId())}
+            <div class="grow">
+              ${this._htmlDevTitle(this._config.name || "Hydro-4 BT", this._hydroDeviceId())}
+            </div>
+          </div>
+        </div>
+        ${this._htmlWinterBanner()}
+        ${this._renderRain()}
+      `;
+      }
 
       let lines = "";
       const pend = this._pending;
@@ -1168,6 +1207,18 @@
     _renderRain() {
       const r = this._config.rain_device;
       if (!r) return "";
+      if (this._winterOn(r)) {
+        return `
+        <div class="card">
+          <div class="row">
+            ${this._htmlDevThumb(IMG.rainsensor, "Rain Sensor", this._rainDeviceId())}
+            <div class="grow">
+              ${this._htmlDevTitle("Rain Sensor", this._rainDeviceId())}
+            </div>
+          </div>
+        </div>
+        ${this._htmlWinterBanner()}`;
+      }
       const rainState = this._rainState(r);
       const temp = this._val(this._e("sensor", "temperature", r), "—");
       const bat = this._num(this._e("sensor", "battery", r), null);
@@ -1304,6 +1355,10 @@
 
     _render() {
       if (!this._config.hydro_device) return;
+      if (this._winterOn() && this._view !== "main") {
+        this._view = "main";
+        this._draft = null;
+      }
       let body = "";
       if (this._view === "programA") body = this._renderProgram("A");
       else if (this._view === "programB") body = this._renderProgram("B");
@@ -1364,6 +1419,20 @@
     async _onAct(ev, el) {
       const act = el.getAttribute("data-act");
       if (!act) return;
+      const blocked = new Set([
+        "toggle-auto",
+        "open-prog",
+        "open-manual",
+        "manual-start",
+        "manual-stop",
+        "save-draft",
+        "start-program-now",
+        "read-programs",
+      ]);
+      if (blocked.has(act) && this._winterOn()) {
+        ev.preventDefault();
+        return;
+      }
       if (act === "open-device") {
         ev.preventDefault();
         ev.stopPropagation();

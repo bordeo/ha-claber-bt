@@ -213,6 +213,9 @@ async def async_get_config_entry_diagnostics(
             "If Line is unknown after restart: wait for a newer advert "
             "(time advanced) or check last_reception.live_confirmed."
         ),
+        "winter_storage": bool(store.get("winter_storage"))
+        if isinstance(store, dict)
+        else False,
         "passive_only": True,
         "connectable_matcher": False,
         "hydro_advert_semantics": (

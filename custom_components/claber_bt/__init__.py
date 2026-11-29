@@ -31,6 +31,7 @@ from .const import (
     CONF_DEVICE_KIND,
     DEFAULT_MANUAL_MINUTES,
     DOMAIN,
+    OPTION_WINTER_STORAGE,
     VERSION,
     is_hydro_family,
     normalize_mac,
@@ -40,6 +41,13 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 from .entity_migration import async_migrate_entity_registry
 from .loop_safety import push_processors, run_on_hass_loop
 from .parser import ClaberBluetoothDeviceData, ClaberUpdate
+from .winter import (
+    advert_should_be_dropped,
+    ignored_advert_update,
+    is_winter_storage,
+    mark_fresh_advert,
+    resume_generation,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -137,12 +145,25 @@ async def async_setup_entry(hass: HomeAssistant, entry: ClaberBTConfigEntry) -> 
 
     device_kind = entry.data[CONF_DEVICE_KIND]
     device_data = ClaberBluetoothDeviceData(device_kind)
-
-    def _update_method(service_info) -> ClaberUpdate:
-        return device_data.update(service_info)
+    # Options, not RestoreEntity: this must be known before the first advert.
+    winter_on = bool((entry.options or {}).get(OPTION_WINTER_STORAGE))
 
     # connectable=False: receive ads from non-connectable scanner paths
     # (ESPHome proxy PASSIVE often reports connectable=False even for ADV_IND).
+    # The coordinator is always constructed. Listening stays off while winter
+    # storage is on, and starts again when the switch is turned off.
+    def _update_method(service_info) -> ClaberUpdate:
+        if advert_should_be_dropped(hass, entry.entry_id, device_data, service_info):
+            return ignored_advert_update(device_data, service_info)
+        update = device_data.update(service_info)
+        # After winter storage, live ads must reach valves/auto as well as
+        # the passive processors. Reconcile would otherwise skip an advert
+        # this callback already consumed. Normal sessions stay reconcile-driven.
+        if update.trustworthy and resume_generation(hass, entry.entry_id) != 0:
+            mark_fresh_advert(hass, entry.entry_id)
+            _notify_state_listeners(update)
+        return update
+
     coordinator = PassiveBluetoothProcessorCoordinator(
         hass,
         _LOGGER,
@@ -159,6 +180,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ClaberBTConfigEntry) -> 
         "device_data": device_data,
         "coordinator": coordinator,
         "entry": entry,
+        "winter_storage": winter_on,
         "processors": store.get("processors") or [],
         "state_listeners": store.get("state_listeners") or [],
         "manual_duration_minutes": store.get(
@@ -166,11 +188,40 @@ async def async_setup_entry(hass: HomeAssistant, entry: ClaberBTConfigEntry) -> 
         ),
         "program_store": store.get("program_store") or ProgramStore(),
     })
+    if winter_on:
+        _LOGGER.info(
+            "claber_bt winter storage is on for %s; BLE listener not started",
+            address,
+        )
+
+    def _notify_state_listeners(update: ClaberUpdate) -> None:
+        for listener in list(store.get("state_listeners") or []):
+            try:
+                listener(update)
+            except Exception:  # noqa: BLE001 — never break the push path
+                _LOGGER.exception("claber_bt state listener failed")
+
+    def _start_ble_listener() -> None:
+        if store.get("winter_storage"):
+            return
+        if store.get("_bt_unsub") is not None:
+            return
+        unsub = coordinator.async_start()
+        store["_bt_unsub"] = unsub if callable(unsub) else (lambda: None)
+
+    def _stop_ble_listener() -> None:
+        unsub = store.pop("_bt_unsub", None)
+        if callable(unsub):
+            unsub()
+
+    store["start_ble_listener"] = _start_ble_listener
+    store["stop_ble_listener"] = _stop_ble_listener
+    entry.async_on_unload(_stop_ble_listener)
 
     await async_migrate_entity_registry(hass, entry)
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
-    entry.async_on_unload(coordinator.async_start())
+    _start_ble_listener()
 
     # Cache reconcile for BOTH Hydro and Rain. ESPHome proxy callbacks often
     # omit raw while async_last_service_info still has it; without reconcile
@@ -181,17 +232,19 @@ async def async_setup_entry(hass: HomeAssistant, entry: ClaberBTConfigEntry) -> 
     @callback
     def _push(update: ClaberUpdate) -> None:
         """Must run on the HA event loop only."""
+        if is_winter_storage(hass, entry.entry_id):
+            return
+        if update.trustworthy:
+            mark_fresh_advert(hass, entry.entry_id)
         from .optimistic_state import patch_update_fields
 
         patch_update_fields(hass, entry.entry_id, update)
         push_processors(store, update)
-        for listener in list(store.get("state_listeners") or []):
-            try:
-                listener(update)
-            except Exception:  # noqa: BLE001 — never break the push path
-                _LOGGER.exception("claber_bt state listener failed")
+        _notify_state_listeners(update)
 
     def _reconcile_body() -> None:
+        if is_winter_storage(hass, entry.entry_id):
+            return
         address = entry.unique_id
         if not address:
             return
@@ -202,6 +255,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ClaberBTConfigEntry) -> 
             # Still try manufacturer_data-only (Rain may unlock via novel key).
             if si is None:
                 return
+        if device_data.should_ignore_service_info(si):
+            return
         last = device_data.last_trustworthy_update
         adv_time = getattr(si, "time", None)
         if (

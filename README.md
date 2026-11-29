@@ -14,6 +14,7 @@ Home Assistant custom integration and Lovelace card for Claber myAquaSystem Blue
 ## Features
 
 - Passive BLE status for Hydro-4 BT and Rain Sensor BT (no background GATT)
+- Per-device winter storage (Rimessaggio invernale / Winter storage) pauses BLE updates and blocks commands for that device only
 - Hydro-4 line valves, manual duration, Stop, Auto mode, and Program A/B
 - Batch program write (`claber_bt.write_program`) and "start program now" buttons
 - Bundled Lovelace card (`custom:claber-card`) ships with the integration; no separate Lovelace resource
@@ -74,6 +75,7 @@ Each `*_device` value is the entity-id prefix from Developer Tools → States. I
 | Valve | Linea 1–4 | Manual open/close (uses configured duration); shows watering state |
 | Number | Durata manuale; Program A/B line minutes and budget | Manual duration and program edit |
 | Switch | Auto mode; Program A/B enabled, weekdays, start slots | Auto and program bits |
+| Switch | Rimessaggio invernale / Winter storage | Config switch. On: other entities of this device become unavailable, adverts are ignored, and commands are refused. Off: entities return after a new advert |
 | Time | Program A/B start times | Program schedule |
 | Button | Stop; Leggi programmi; Avvia ora Programma A/B | Explicit GATT commands |
 
@@ -83,6 +85,7 @@ Each `*_device` value is the entity-id prefix from Developer Tools → States. I
 | --- | --- | --- |
 | Sensor | Temperature, 24h min/max, Battery, Last seen, Signal strength | Passive status |
 | Binary sensor | Rain, Has connected, Has scanned | Passive flags |
+| Switch | Rimessaggio invernale / Winter storage | Same per-device winter storage switch as Hydro |
 
 ### Services
 
@@ -107,6 +110,9 @@ Program "start now" is exposed as buttons (and from the card), not as a separate
 
 - State comes from passive BLE advertisements. Home Assistant or a Bluetooth proxy listens; the integration does not poll GATT for status.
 - GATT is used only when you issue a command: open or close valves, Stop, read or write programs, start a program now, or call a service.
+- Winter storage is per device. While it is on, that device's adverts are ignored and every command (valves, Stop, Auto mode, program read/write, `manual_once`, `write_program`, start-now) is refused. Other Claber devices are unchanged. Turn it off and wait for a new advert before status returns; cached autumn values are not shown.
+- Do not disable the Home Assistant device to store it for winter. That hides the winter switch as well, and it does not reliably stop the integration from handling adverts. Use Rimessaggio invernale / Winter storage instead.
+- A house helper such as `input_boolean.impianto_invernato` ("Impianto invernato") can stay for house-level automations. This integration does not read it, set it, or sync with it.
 - Hydro command auth is derived from the device MAC, same approach as the official app. There is no PIN step.
 
 ## Safety
@@ -120,7 +126,9 @@ Program "start now" is exposed as buttons (and from the card), not as a separate
 | Symptom | Things to check |
 | --- | --- |
 | Device not discovered | Device powered? In range of HA Bluetooth or an ESPHome proxy? Advert name should be `Claber`. |
-| Entities stay unknown / unavailable | Wait for fresh adverts after restart; proxies sometimes need a moment. Check Diagnostics on the config entry. |
+| Entities stay unknown / unavailable | Wait for fresh adverts after restart; proxies sometimes need a moment. Check Diagnostics on the config entry. If Winter storage is on, turn it off on the device page and wait for a new advert. |
+| Valves still show closed, or Auto mode still shows on, while the device is powered off | Turn on Rimessaggio invernale / Winter storage for that device. The Lovelace card hides watering controls while the switch is on. The switch itself stays on the device page. |
+| Winter storage vs disabling the device | Disabling the Home Assistant device is not the winter path. It hides the winter switch and does not reliably stop advert handling. |
 | Commands fail / proxy errors | Prefer a connectable Bluetooth path; set Preferred Bluetooth source on the Hydro entry if you have multiple radios. |
 | Card missing | Restart after install; hard-refresh the browser. The module is `/claber_bt/claber-card.js` (version query cache-bust). |
 | Programs empty | Press Leggi programmi (or the refresh icon on the card) once. Programs are not read in the background. |

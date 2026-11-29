@@ -46,6 +46,7 @@ from .const import (
     is_hydro_family,
 )
 from .parser import ClaberUpdate
+from .winter import device_entities_available, entry_id_for_coordinator, track_availability
 
 _RAIN_SENSORS: dict[str, SensorEntityDescription] = {
     "temperature": SensorEntityDescription(
@@ -311,6 +312,30 @@ class ClaberBluetoothSensorEntity(
     SensorEntity,
 ):
     """Representation of a Claber BT sensor."""
+
+    @property
+    def available(self) -> bool:
+        entry_id = entry_id_for_coordinator(
+            self.hass, getattr(getattr(self, "processor", None), "coordinator", None)
+        )
+        if entry_id is not None and not device_entities_available(self.hass, entry_id):
+            return False
+        try:
+            return bool(super().available)
+        except AttributeError:
+            return True
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        entry_id = entry_id_for_coordinator(
+            self.hass, getattr(getattr(self, "processor", None), "coordinator", None)
+        )
+        if entry_id is None:
+            return
+        unsub = track_availability(self.hass, entry_id, self.async_write_ha_state)
+        remover = getattr(self, "async_on_remove", None)
+        if callable(remover):
+            remover(unsub)
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:

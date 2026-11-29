@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 DOMAIN = "claber_bt"
-VERSION = "0.1.14"
+VERSION = "0.1.15"
 
 CONF_DEVICE_KIND = "device_kind"
 CONF_BLUETOOTH_SOURCE = "preferred_bluetooth_source"
 CONF_ENABLE_MANUAL_ONCE = "enable_experimental_manual_once"  # legacy ignored
+
+# Config-entry option. Read at setup, before the BLE coordinator starts.
+OPTION_WINTER_STORAGE = "winter_storage"
 
 DEVICE_KIND_HYDRO4 = "hydro4"
 DEVICE_KIND_MODULO4 = "modulo4"

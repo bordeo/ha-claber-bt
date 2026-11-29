@@ -35,6 +35,7 @@ from .hydro_program_codec import (
 from .hydro_program_session import async_apply_program_field
 from .manual_once import get_stored_duration, set_stored_duration
 from .program_store import ProgramStore
+from .winter import WinterAvailability, gated_available
 
 
 def _device_info(entry: ClaberBTConfigEntry) -> DeviceInfo:
@@ -69,7 +70,7 @@ async def async_setup_entry(
     async_add_entities(entities)
 
 
-class ClaberManualDurationNumber(NumberEntity, RestoreEntity):
+class ClaberManualDurationNumber(WinterAvailability, NumberEntity, RestoreEntity):
     """Duration used by valve OPEN (app UI range 1..120)."""
 
     _attr_has_entity_name = True
@@ -109,7 +110,7 @@ class ClaberManualDurationNumber(NumberEntity, RestoreEntity):
         self.async_write_ha_state()
 
 
-class _ProgramNumberBase(NumberEntity):
+class _ProgramNumberBase(WinterAvailability, NumberEntity):
     _attr_has_entity_name = True
     _attr_mode = NumberMode.BOX
 
@@ -142,7 +143,7 @@ class _ProgramNumberBase(NumberEntity):
 
     @property
     def available(self) -> bool:
-        return self._ps.loaded
+        return gated_available(self.hass, self._entry.entry_id, self._ps.loaded)
 
     async def _apply(self, field: str, value: Any) -> None:
         result = await async_apply_program_field(
