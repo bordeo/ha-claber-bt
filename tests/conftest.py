@@ -20,7 +20,60 @@ def _ensure(name: str) -> types.ModuleType:
     return mod
 
 
+def _install_voluptuous_stub() -> None:
+    """Schema markers only. CI installs pytest and nothing else.
+
+    manual_once builds a vol.Schema at import. The winter-storage tests import
+    that module, and the workflow does not install voluptuous.
+    """
+    if "voluptuous" in sys.modules:
+        return
+    try:
+        import voluptuous  # noqa: F401
+    except ModuleNotFoundError:
+        pass
+    else:
+        return
+
+    vol = types.ModuleType("voluptuous")
+
+    class _Marker:
+        def __init__(self, key: Any, **kwargs: Any) -> None:
+            self.key = key
+            self.default = kwargs.get("default", ...)
+
+        def __hash__(self) -> int:
+            return hash((type(self).__name__, repr(self.key)))
+
+        def __eq__(self, other: object) -> bool:
+            return isinstance(other, type(self)) and self.key == other.key
+
+    class Optional(_Marker):
+        pass
+
+    class Required(_Marker):
+        pass
+
+    class Schema:
+        def __init__(self, schema: Any = None, **_kwargs: Any) -> None:
+            self.schema = schema
+
+        def __call__(self, value: Any) -> Any:
+            return value
+
+    vol.Optional = Optional
+    vol.Required = Required
+    vol.Schema = Schema
+    vol.All = lambda *validators: validators
+    vol.Coerce = lambda type_: type_
+    vol.In = lambda container: container
+    vol.Range = lambda **kwargs: kwargs
+    vol.Invalid = type("Invalid", (Exception,), {})
+    sys.modules["voluptuous"] = vol
+
+
 def _install_stubs() -> None:
+    _install_voluptuous_stub()
     if getattr(sys.modules.get("homeassistant"), "__claber_bt_stub__", False):
         return
 
