@@ -32,6 +32,12 @@ from .const import (
 )
 from .manual_once import execute_command
 from .parser import ClaberUpdate
+from .winter import (
+    WinterAvailability,
+    advert_snapshot_available,
+    is_winter_storage,
+    resume_generation,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -66,7 +72,7 @@ def _device_info(entry: ClaberBTConfigEntry) -> DeviceInfo:
     )
 
 
-class ClaberLineValve(ValveEntity):
+class ClaberLineValve(WinterAvailability, ValveEntity):
     """One Hydro irrigation line as a water valve."""
 
     _attr_has_entity_name = True
@@ -86,6 +92,7 @@ class ClaberLineValve(ValveEntity):
         self._attr_name = f"Linea {line}"
         self._attr_device_info = _device_info(entry)
         self._attr_is_closed: bool | None = None
+        self._applied_generation = -1
         self._unsub: Callable[[], None] | None = None
 
     async def async_added_to_hass(self) -> None:
@@ -95,11 +102,16 @@ class ClaberLineValve(ValveEntity):
 
         @callback
         def _on_update(update: ClaberUpdate) -> None:
+            if is_winter_storage(self.hass, self._entry.entry_id):
+                return
             if not is_hydro_family(update.device_kind):
                 return
             if not update.trustworthy or not update.fields:
                 # Keep last known closed/open; unknown only before first live.
                 return
+            self._applied_generation = resume_generation(
+                self.hass, self._entry.entry_id
+            )
             lines = update.fields.get("lines_watering") or [False, False, False, False]
             idx = self._line - 1
             watering = bool(lines[idx]) if idx < len(lines) else False
@@ -126,6 +138,12 @@ class ClaberLineValve(ValveEntity):
             self._unsub()
             self._unsub = None
         await super().async_will_remove_from_hass()
+
+    @property
+    def available(self) -> bool:
+        return advert_snapshot_available(
+            self.hass, self._entry.entry_id, self._applied_generation
+        )
 
     async def async_open_valve(self) -> None:
         result = await execute_command(

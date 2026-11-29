@@ -29,6 +29,7 @@ from .const import (
 )
 from .hydro_program_session import async_apply_program_field
 from .program_store import ProgramStore
+from .winter import WinterAvailability, gated_available
 
 
 def _device_info(entry: ClaberBTConfigEntry) -> DeviceInfo:
@@ -62,7 +63,7 @@ async def async_setup_entry(
     async_add_entities(entities)
 
 
-class ClaberProgramStartTime(TimeEntity):
+class ClaberProgramStartTime(WinterAvailability, TimeEntity):
     _attr_has_entity_name = True
 
     def __init__(
@@ -102,7 +103,7 @@ class ClaberProgramStartTime(TimeEntity):
 
     @property
     def available(self) -> bool:
-        return self._ps.loaded
+        return gated_available(self.hass, self._entry.entry_id, self._ps.loaded)
 
     @property
     def native_value(self) -> dt_time | None:

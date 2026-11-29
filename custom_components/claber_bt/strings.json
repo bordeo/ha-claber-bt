@@ -34,5 +34,12 @@
     "abort": {
       "options_only_hydro": "Command options are only available for Hydro-family entries (Hydro-4 BT, Controller-4 BT, Elettra-BT)."
     }
+  },
+  "entity": {
+    "switch": {
+      "winter_storage": {
+        "name": "Winter storage"
+      }
+    }
   }
 }

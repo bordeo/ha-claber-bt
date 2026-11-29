@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import sys
 import types
-from enum import Enum
+from enum import Enum, IntFlag
 from typing import Any
 
 
@@ -31,6 +31,7 @@ def _install_stubs() -> None:
     const = _ensure("homeassistant.const")
 
     class EntityCategory(str, Enum):
+        CONFIG = "config"
         DIAGNOSTIC = "diagnostic"
 
     class UnitOfTemperature(str, Enum):
@@ -60,9 +61,38 @@ def _install_stubs() -> None:
     def callback(func):
         return func
 
+    class SupportsResponse(str, Enum):
+        NONE = "none"
+        OPTIONAL = "optional"
+        ONLY = "only"
+
     core.HomeAssistant = HomeAssistant
     core.callback = callback
     core.ServiceCall = object
+    core.ServiceResponse = dict
+    core.SupportsResponse = SupportsResponse
+
+    entity_mod = _ensure("homeassistant.helpers.entity")
+
+    class Entity:
+        async def async_added_to_hass(self) -> None:
+            return None
+
+        async def async_will_remove_from_hass(self) -> None:
+            return None
+
+        def async_write_ha_state(self) -> None:
+            self.written = getattr(self, "written", 0) + 1
+
+        def async_on_remove(self, fn) -> None:
+            self._removes = getattr(self, "_removes", [])
+            self._removes.append(fn)
+
+        @property
+        def available(self) -> bool:
+            return True
+
+    entity_mod.Entity = Entity
 
     helpers = _ensure("homeassistant.helpers")
     device_registry = _ensure("homeassistant.helpers.device_registry")
@@ -82,6 +112,24 @@ def _install_stubs() -> None:
     cv = _ensure("homeassistant.helpers.config_validation")
     cv.config_entry_only_config_schema = lambda domain: {}
     cv.empty_config_schema = lambda domain: {}
+    cv.boolean = bool
+
+    er = _ensure("homeassistant.helpers.entity_registry")
+
+    class _Registry:
+        def async_remove(self, _entity_id: str) -> None:
+            return None
+
+    er.async_get = lambda _hass: _Registry()
+    er.async_entries_for_config_entry = lambda _reg, _entry_id: []
+
+    restore = _ensure("homeassistant.helpers.restore_state")
+
+    class RestoreEntity(Entity):
+        async def async_get_last_state(self):
+            return None
+
+    restore.RestoreEntity = RestoreEntity
 
     typing_mod = _ensure("homeassistant.helpers.typing")
     typing_mod.ConfigType = dict
@@ -119,6 +167,8 @@ def _install_stubs() -> None:
 
     bt.BluetoothScanningMode = BluetoothScanningMode
     bt.async_last_service_info = lambda *a, **k: None
+    bt.async_ble_device_from_address = lambda *a, **k: None
+    bt.async_scanner_devices_by_address = lambda *a, **k: []
 
     pup = _ensure("homeassistant.components.bluetooth.passive_update_processor")
 
@@ -145,7 +195,18 @@ def _install_stubs() -> None:
 
     class PassiveBluetoothProcessorCoordinator(_Subscriptable):
         def __init__(self, *args, **kwargs) -> None:
-            pass
+            self.args = args
+            self.kwargs = kwargs
+            self.start_count = 0
+            self.stop_count = 0
+
+        def async_start(self):
+            self.start_count += 1
+
+            def _stop() -> None:
+                self.stop_count += 1
+
+            return _stop
 
     pup.PassiveBluetoothDataProcessor = PassiveBluetoothDataProcessor
     pup.PassiveBluetoothDataUpdate = PassiveBluetoothDataUpdate
@@ -166,7 +227,7 @@ def _install_stubs() -> None:
     class SensorStateClass(str, Enum):
         MEASUREMENT = "measurement"
 
-    class SensorEntity:
+    class SensorEntity(Entity):
         pass
 
     class SensorEntityDescription:
@@ -190,6 +251,80 @@ def _install_stubs() -> None:
             pass
 
     http.StaticPathConfig = StaticPathConfig
+
+    switch = _ensure("homeassistant.components.switch")
+
+    class SwitchEntity(Entity):
+        pass
+
+    switch.SwitchEntity = SwitchEntity
+
+    valve = _ensure("homeassistant.components.valve")
+
+    class ValveEntity(Entity):
+        pass
+
+    class ValveDeviceClass(str, Enum):
+        WATER = "water"
+
+    class ValveEntityFeature(IntFlag):
+        OPEN = 1
+        CLOSE = 2
+
+    valve.ValveEntity = ValveEntity
+    valve.ValveDeviceClass = ValveDeviceClass
+    valve.ValveEntityFeature = ValveEntityFeature
+
+    button = _ensure("homeassistant.components.button")
+
+    class ButtonEntity(Entity):
+        pass
+
+    class ButtonEntityDescription:
+        def __init__(self, **kwargs: Any) -> None:
+            for key, value in kwargs.items():
+                setattr(self, key, value)
+
+    button.ButtonEntity = ButtonEntity
+    button.ButtonEntityDescription = ButtonEntityDescription
+
+    number = _ensure("homeassistant.components.number")
+
+    class NumberEntity(Entity):
+        pass
+
+    class NumberMode(str, Enum):
+        BOX = "box"
+        SLIDER = "slider"
+
+    number.NumberEntity = NumberEntity
+    number.NumberMode = NumberMode
+
+    time_mod = _ensure("homeassistant.components.time")
+
+    class TimeEntity(Entity):
+        pass
+
+    time_mod.TimeEntity = TimeEntity
+
+    binary = _ensure("homeassistant.components.binary_sensor")
+
+    class BinarySensorEntity(Entity):
+        pass
+
+    class BinarySensorDeviceClass(str, Enum):
+        MOISTURE = "moisture"
+        CONNECTIVITY = "connectivity"
+        BATTERY = "battery"
+
+    class BinarySensorEntityDescription:
+        def __init__(self, **kwargs: Any) -> None:
+            for key, value in kwargs.items():
+                setattr(self, key, value)
+
+    binary.BinarySensorEntity = BinarySensorEntity
+    binary.BinarySensorDeviceClass = BinarySensorDeviceClass
+    binary.BinarySensorEntityDescription = BinarySensorEntityDescription
 
 
 _install_stubs()

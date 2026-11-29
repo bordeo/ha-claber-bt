@@ -626,6 +626,9 @@ async def execute_command(
     program: str | None = None,
 ) -> dict[str, Any]:
     """Run one command under the domain lock (entity and service entrypoint)."""
+    from .winter import ensure_commands_allowed
+
+    ensure_commands_allowed(hass, entry_id)
     hass.data.setdefault(DOMAIN, {})
     if LOCK_KEY not in hass.data[DOMAIN]:
         hass.data[DOMAIN][LOCK_KEY] = asyncio.Lock()

@@ -122,6 +122,10 @@ class ClaberBluetoothDeviceData:
         self._first_advert_time: float | None = None
         self._live_confirmed: bool = False
         self._callback_count: int = 0
+        # Set when leaving winter storage so cached/history adverts are not
+        # treated as a fresh spring reading. Cleared once time advances.
+        self._resume_after: float | None = None
+        self._require_strict_time_advance: bool = False
 
     @property
     def last_update(self) -> ClaberUpdate | None:
@@ -132,6 +136,50 @@ class ClaberBluetoothDeviceData:
     def last_trustworthy_update(self) -> ClaberUpdate | None:
         """Return the last decode with live-confirmed provenance, if any."""
         return self._last_trustworthy
+
+    def clear_cached_trustworthy(self) -> None:
+        """Drop cached trustworthy state so it cannot be republished.
+
+        Called when winter storage turns on. Autumn valve/rain values must not
+        reappear as current state in spring.
+        """
+        self._last_trustworthy = None
+        self.last_trustworthy_values_monotonic = None
+        self._live_confirmed = False
+        self._first_advert_time = None
+        self._callback_count = 0
+        self._resume_after = None
+        self._require_strict_time_advance = False
+        if self._last is not None:
+            self._last = ClaberUpdate(
+                address=self._last.address,
+                device_kind=self._last.device_kind,
+                name=self._last.name,
+                rssi=self._last.rssi,
+                fields={},
+                values_updated=False,
+                trustworthy=False,
+            )
+
+    def arm_fresh_advert_gate(self) -> None:
+        """Ignore cached adverts until a strictly newer timestamp arrives.
+
+        Called when winter storage turns off, before listening resumes.
+        History replay often reuses one remapped timestamp; that must not
+        unlock trustworthy state.
+        """
+        self.clear_cached_trustworthy()
+        self._resume_after = time.monotonic()
+        self._require_strict_time_advance = True
+
+    def should_ignore_service_info(self, service_info: Any) -> bool:
+        """True when this advert is not a post-winter fresh reception."""
+        if self._resume_after is None:
+            return False
+        advert_time = getattr(service_info, "time", None)
+        if not isinstance(advert_time, (int, float)):
+            return True
+        return float(advert_time) <= float(self._resume_after)
 
     def force_republish(self) -> ClaberUpdate | None:
         """Republish the last trustworthy update (no radio). For the refresh button."""
@@ -191,6 +239,19 @@ class ClaberBluetoothDeviceData:
         if advert_time is None:
             # No provenance timestamp: never upgrade to live on this path alone.
             return None, age, self._live_confirmed
+
+        if self._require_strict_time_advance:
+            # After winter storage, a repeated callback with the same timestamp
+            # is history replay, not live RF. Require time to move forward.
+            if self._first_advert_time is None:
+                self._first_advert_time = float(advert_time)
+                return float(advert_time), age, False
+            if float(advert_time) > self._first_advert_time:
+                self._live_confirmed = True
+                self._require_strict_time_advance = False
+                self._resume_after = None
+                return float(advert_time), age, True
+            return float(advert_time), age, False
 
         if self._first_advert_time is None:
             # First callback in this session: may be history replay / remapped time.

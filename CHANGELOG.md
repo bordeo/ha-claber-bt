@@ -5,6 +5,16 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.15] - 2026-11-29
+
+### Added
+
+- Per-device winter storage switch, Rimessaggio invernale / Winter storage, on every device (Hydro-4, Controller-4, Elettra, Rain Sensor)
+- While on, that device's BLE adverts and cache reconciles are ignored, other entities become unavailable, and valve, Stop, Auto mode, program, and service commands are refused
+- The flag is stored in config-entry options so a restart with winter storage on does not process adverts or send commands
+- Turning it off waits for a fresh advert before entities become available again
+- Lovelace card shows winter storage and hides watering controls for that device
+
 ## [0.1.14] - 2026-11-10
 
 ### Added
@@ -62,5 +72,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Rain uses the same cache reconcile as Hydro
 - Hydro lines are `valve` with device class water; remaining time is a timestamp
 
+[0.1.15]: https://github.com/bordeo/ha-claber-bt/releases/tag/v0.1.15
 [0.1.14]: https://github.com/bordeo/ha-claber-bt/releases/tag/v0.1.14
 [0.1.13]: https://github.com/bordeo/ha-claber-bt/releases/tag/v0.1.13
