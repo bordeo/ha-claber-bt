@@ -5,6 +5,14 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.18] - 2026-11-30
+
+### Changed
+
+- Winter storage frost covers the whole card again, including the picture and the title, with the badge centered as in 0.1.16. The badge paints above the title
+- Tapping the frozen card, including the badge, opens the device page. Enter does the same. Watering actions still do not run
+- Options text no longer appends the old command-scope sentence after the winter storage description
+
 ## [0.1.17] - 2026-11-30
 
 ### Fixed
@@ -92,6 +100,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Rain uses the same cache reconcile as Hydro
 - Hydro lines are `valve` with device class water; remaining time is a timestamp
 
+[0.1.18]: https://github.com/bordeo/ha-claber-bt/releases/tag/v0.1.18
 [0.1.17]: https://github.com/bordeo/ha-claber-bt/releases/tag/v0.1.17
 [0.1.16]: https://github.com/bordeo/ha-claber-bt/releases/tag/v0.1.16
 [0.1.15]: https://github.com/bordeo/ha-claber-bt/releases/tag/v0.1.15

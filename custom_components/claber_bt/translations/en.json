@@ -25,7 +25,7 @@
     "step": {
       "init": {
         "title": "Claber BT options",
-        "description": "Winter storage pauses BLE updates and blocks commands for this device until you turn it off. It is a manual setting, used twice a year. Status comes back only after a new advert. {extra}",
+        "description": "Winter storage pauses BLE updates and blocks commands for this device until you turn it off. It is a manual setting, used twice a year. Status comes back only after a new advert.",
         "data": {
           "winter_storage": "Winter storage",
           "preferred_bluetooth_source": "Preferred Bluetooth source id (optional; leave empty to use the last connectable Bluetooth adapter or proxy source)"

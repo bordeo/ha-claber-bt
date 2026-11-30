@@ -113,7 +113,7 @@ def test_options_flow_sets_and_clears_winter_without_dropping_other_options():
         fields = _schema_fields(form["data_schema"])
         assert fields["winter_storage"].default is True
         assert "preferred_bluetooth_source" in fields
-        assert "extra" in form["description_placeholders"]
+        assert "extra" not in (form.get("description_placeholders") or {})
 
         # A save that omits the flag must not drop an existing true value.
         kept = await flow.async_step_init({"preferred_bluetooth_source": "proxy-9"})
@@ -340,6 +340,19 @@ def test_setup_removes_orphan_winter_switch_and_keeps_existing_option():
     ]
 
 
+def test_options_copy_has_no_leftover_command_scope():
+    banned = ("linee 1-4", "linea 1, durata", "auth MAC", "nessun PIN", "{extra}")
+    for rel in (
+        "custom_components/claber_bt/strings.json",
+        "custom_components/claber_bt/translations/en.json",
+        "custom_components/claber_bt/translations/it.json",
+    ):
+        text = (ROOT / rel).read_text(encoding="utf-8")
+        for phrase in banned:
+            assert phrase not in text, rel
+        assert "Winter storage pauses" in text or "rimessaggio invernale mette in pausa" in text
+
+
 def test_card_reads_winter_binary_sensor_and_draws_an_ice_overlay():
     for rel in (
         "card/claber-card.js",
@@ -350,13 +363,15 @@ def test_card_reads_winter_binary_sensor_and_draws_an_ice_overlay():
         assert "switch.${dev}_${suf}" not in text
         assert 'class="pane is-winter"' in text
         assert 'class="ice"' in text
+        assert 'role="link"' in text
         assert 'class="ice-hint"' in text
-        assert "dev-head" in text
-        assert "winter-below" in text
-        assert "top:46%" not in text
-        assert "device options" in text
-        badge = text.split("_iceBadge")[1].split("_deviceHead")[0]
-        assert 'title="' not in badge
+        assert "top:50%" in text
+        assert "winter-below" not in text
+        assert "z-index:5" not in text
+        assert "open the device page" in text
+        assert "pagina del dispositivo" in text
+        overlay = text.split("_iceOverlay")[1].split("_wrapDevice")[0]
+        assert 'title="' not in overlay
         assert "pointer-events:none" in text
         assert "prefers-reduced-motion" in text
         assert "winterStorage" in text

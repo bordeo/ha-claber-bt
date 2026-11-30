@@ -39,7 +39,6 @@ from .const import (
     OPTION_WINTER_STORAGE,
     SUPPORTED_DEVICE_KINDS,
     is_hydro_family,
-    manual_lines_for_kind,
     normalize_mac,
 )
 from .parser import ClaberBluetoothDeviceData
@@ -238,17 +237,8 @@ class ClaberBTOptionsFlow(OptionsFlow):
                     default=current.get(CONF_BLUETOOTH_SOURCE) or "",
                 )
             ] = str
-            lines = manual_lines_for_kind(kind)
-            if lines == (1,):
-                scope = "linea 1, durata 1-120 min, stop globale; auth MAC; nessun PIN"
-            else:
-                scope = "linee 1-4, durata 1-120 min, stop globale; auth MAC; nessun PIN"
-            extra = scope
-        else:
-            extra = ""
 
         return self.async_show_form(
             step_id="init",
             data_schema=vol.Schema(schema),
-            description_placeholders={"extra": extra},
         )

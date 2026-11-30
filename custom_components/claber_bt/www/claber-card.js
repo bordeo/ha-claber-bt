@@ -76,7 +76,7 @@
       startProgramNowQ: "Start Program {letter} now?",
       activeLine: "Active · Line {lines}",
       winterStorage: "Winter storage",
-      winterStorageHint: "Controls stay visible but do not respond. Turn Winter storage off in the device options.",
+      winterStorageHint: "Tap to open the device page. Turn Winter storage off in the device options.",
       dayLabels: { lun: "Mon", mar: "Tue", mer: "Wed", gio: "Thu", ven: "Fri", sab: "Sat", dom: "Sun" },
       cardDescription: "Claber Hydro-4 / Rain Sensor card",
     },
@@ -121,7 +121,7 @@
       startProgramNowQ: "Avviare ora Programma {letter}?",
       activeLine: "Attivo · Linea {lines}",
       winterStorage: "Rimessaggio invernale",
-      winterStorageHint: "I comandi restano visibili ma non rispondono. Disattiva Rimessaggio invernale nelle opzioni del dispositivo.",
+      winterStorageHint: "Tocca per aprire la pagina del dispositivo. Disattiva Rimessaggio invernale nelle opzioni del dispositivo.",
       dayLabels: { lun: "Lun", mar: "Mar", mer: "Mer", gio: "Gio", ven: "Ven", sab: "Sab", dom: "Dom" },
       cardDescription: "Claber Hydro-4 / Rain Sensor, stile app myClaber",
     },
@@ -135,29 +135,31 @@
 /* Keep Claber app light cards even on HA dark themes (explicit tokens, not HA vars). */
 .wrap{background:var(--c-bg);border-radius:var(--r);padding:12px;display:flex;flex-direction:column;gap:12px;color:var(--c-text)}
 .card{background:var(--c-card);border-radius:var(--r);padding:14px 16px;box-shadow:0 1px 2px rgba(0,0,0,.18);color:var(--c-text)}
-.pane{position:relative;display:flex;flex-direction:column;gap:12px}
+.pane{position:relative;display:flex;flex-direction:column;gap:12px;isolation:isolate}
 .pane.is-winter{pointer-events:none}
-.pane.is-winter .dev-head,.pane.is-winter .dev-link{pointer-events:auto;position:relative;z-index:5}
-.winter-below{position:relative;display:flex;flex-direction:column;gap:12px}
-.winter-below>.card{position:relative;z-index:1}
-.ice{position:absolute;inset:0;border-radius:var(--r);pointer-events:none;z-index:2;overflow:hidden;
+.winter-content{position:relative;z-index:0}
+.pane.is-winter .dev-link{position:static;z-index:auto}
+.ice{position:absolute;inset:0;z-index:2;border-radius:var(--r);pointer-events:auto;cursor:pointer;overflow:hidden;
   background:
-    radial-gradient(120% 80% at 0% 0%, rgba(255,255,255,.55), transparent 46%),
-    radial-gradient(90% 70% at 100% 8%, rgba(198,224,248,.45), transparent 48%),
-    linear-gradient(165deg, rgba(236,246,255,.38), rgba(176,208,232,.22) 48%, rgba(255,255,255,.26));
-  backdrop-filter:blur(1.5px) saturate(.72) brightness(1.04);
-  box-shadow:inset 0 0 0 1px rgba(255,255,255,.65), inset 0 0 36px rgba(176,210,236,.35)}
-.ice:before{content:"";position:absolute;inset:0;opacity:.45;mix-blend-mode:soft-light;pointer-events:none;
+    radial-gradient(120% 80% at 0% 0%, rgba(255,255,255,.62), transparent 46%),
+    radial-gradient(90% 70% at 100% 8%, rgba(198,224,248,.5), transparent 48%),
+    radial-gradient(70% 50% at 50% 100%, rgba(160,198,230,.22), transparent 52%),
+    linear-gradient(165deg, rgba(236,246,255,.4), rgba(176,208,232,.24) 48%, rgba(255,255,255,.3));
+  backdrop-filter:blur(1.5px) saturate(.72) brightness(1.05);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.7), inset 0 0 42px rgba(176,210,236,.4)}
+.ice:focus-visible{outline:2px solid #1a4f7a;outline-offset:2px}
+.ice:before{content:"";position:absolute;inset:0;opacity:.5;mix-blend-mode:soft-light;pointer-events:none;
   background-image:
     linear-gradient(118deg, transparent 0 40%, rgba(255,255,255,.7) 40.6%, transparent 41.4% 100%),
-    linear-gradient(62deg, transparent 0 28%, rgba(255,255,255,.4) 28.5%, transparent 29.4% 100%),
+    linear-gradient(62deg, transparent 0 28%, rgba(255,255,255,.45) 28.5%, transparent 29.4% 100%),
     radial-gradient(circle at 16% 24%, rgba(255,255,255,.85) 0 1px, transparent 2px),
-    radial-gradient(circle at 74% 36%, rgba(255,255,255,.7) 0 1px, transparent 2px);
-  background-size:200px 200px, 240px 240px, 86px 86px, 120px 120px}
-.ice-badge{position:relative;z-index:3;display:flex;flex-direction:column;align-items:flex-start;gap:2px;
-  width:100%;box-sizing:border-box;margin:0;padding:8px 12px;border-radius:12px;
-  background:#f4f9fd;border:1px solid #c5d9ea;color:#1a4f7a;text-align:left;
-  box-shadow:0 1px 2px rgba(70,120,160,.12)}
+    radial-gradient(circle at 74% 36%, rgba(255,255,255,.75) 0 1px, transparent 2px),
+    radial-gradient(circle at 42% 72%, rgba(255,255,255,.6) 0 1px, transparent 2px);
+  background-size:200px 200px, 240px 240px, 86px 86px, 120px 120px, 64px 64px}
+.ice-badge{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:1;display:flex;flex-direction:column;align-items:center;gap:6px;
+  width:max-content;max-width:min(280px,88%);box-sizing:border-box;margin:0;padding:10px 14px;border-radius:16px;
+  background:#f4f9fd;border:1px solid #c5d9ea;color:#1a4f7a;text-align:center;pointer-events:none;
+  box-shadow:0 8px 22px rgba(70,120,160,.16)}
 .ice-badge-row{display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px;letter-spacing:.01em}
 .ice-hint{margin:0;font-weight:500;font-size:12px;line-height:1.35;color:#24577a}
 .ice-flake{width:18px;height:18px;display:block;flex-shrink:0}
@@ -566,30 +568,26 @@
       return false;
     }
 
-    _iceBadge() {
+    _iceOverlay(deviceId) {
       const label = this._t("winterStorage");
       const hint = this._t("winterStorageHint");
-      return `<div class="ice-badge" role="status">
+      const idAttr = deviceId ? ` data-device-id="${this._escape(deviceId)}"` : "";
+      return `<div class="ice" role="link" tabindex="0" data-act="open-device"${idAttr} aria-label="${this._escape(label)}. ${this._escape(hint)}">
+        <div class="ice-badge">
           <div class="ice-badge-row">
             <svg class="ice-flake" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.79 13.95 18.46 14.57 16.46 13.44V10.56L18.46 9.43 20.79 10.05 21.31 8.12 19.54 7.65 20 5.88 18.07 5.36 17.45 7.69 15.45 8.82 13 7.38V5.12L14.71 3.41 13.29 2 12 3.29 10.71 2 9.29 3.41 11 5.12V7.38L8.5 8.82 6.5 7.69 5.92 5.36 4 5.88 4.47 7.65 2.7 8.12 3.22 10.05 5.55 9.43 7.55 10.56V13.44L5.55 14.57 3.22 13.95 2.7 15.88 4.47 16.35 4 18.12 5.93 18.64 6.55 16.31 8.55 15.18 11 16.62V18.88L9.29 20.59 10.71 22 12 20.71 13.29 22 14.71 20.59 13 18.88V16.62L15.5 15.18 17.5 16.31 18.12 18.64 20 18.12 19.53 16.35 21.3 15.88 20.79 13.95Z"/></svg>
             <span class="ice-label">${this._escape(label)}</span>
           </div>
           <p class="ice-hint">${this._escape(hint)}</p>
-        </div>`;
+        </div>
+      </div>`;
     }
 
-    _deviceHead(src, name, deviceId) {
-      return `<div class="card"><div class="row dev-head">
-        ${this._htmlDevThumb(src, name, deviceId)}
-        <div class="grow">${this._htmlDevTitle(name, deviceId)}</div>
-      </div></div>`;
-    }
-
-    /** Header stays above the frost. The badge is an in-flow strip under it. */
-    _wrapDevice(combined, head, body, winter) {
-      if (!combined && !head) return "";
+    /** Frost covers the whole pane. Content is trapped under the overlay. */
+    _wrapDevice(combined, deviceId, winter) {
+      if (!combined) return "";
       if (!winter) return `<div class="pane">${combined}</div>`;
-      return `<div class="pane is-winter">${head}<div class="winter-below">${this._iceBadge()}${body}<div class="ice" aria-hidden="true"></div></div></div>`;
+      return `<div class="pane is-winter"><div class="winter-content">${combined}</div>${this._iceOverlay(deviceId)}</div>`;
     }
 
     _st(eid) {
@@ -1247,12 +1245,10 @@
           </div>
         </div>
         ${hydroControls}`;
-      const hydroHead = this._deviceHead(IMG.hydro4, hydroName, hydroId);
-      const hydroBody = `<div class="card">${hydroIcons}</div>${hydroControls}`;
       const rain = this._renderRain();
       const rainWinter = !!(this._config.rain_device && this._winterOn(this._config.rain_device));
-      return this._wrapDevice(hydroCombined, hydroHead, hydroBody, this._winterOn())
-        + (rain ? this._wrapDevice(rain.combined, rain.head, rain.body, rainWinter) : "");
+      return this._wrapDevice(hydroCombined, hydroId, this._winterOn())
+        + (rain ? this._wrapDevice(rain.combined, rain.id, rainWinter) : "");
     }
 
     _renderRain() {
@@ -1270,6 +1266,7 @@
               </div>
               ${(() => { const s = this._rainLastUpdatedLabel(); return s ? `<div class="seen" title="Ultimo aggiornamento">${this._escape(s)}</div>` : ""; })()}`;
       return {
+        id: rainId,
         combined: `
         <div class="card">
           <div class="row">
@@ -1280,8 +1277,6 @@
             </div>
           </div>
         </div>`,
-        head: this._deviceHead(IMG.rainsensor, "Rain Sensor", rainId),
-        body: `<div class="card">${rainMeta}</div>`,
       };
     }
 
@@ -1422,6 +1417,14 @@
       const root = this.shadowRoot;
       root.querySelectorAll("[data-act]").forEach((el) => {
         el.addEventListener("click", (ev) => this._onAct(ev, el));
+        if (el.getAttribute("role") === "link") {
+          el.addEventListener("keydown", (ev) => {
+            if (ev.key === "Enter") {
+              ev.preventDefault();
+              this._onAct(ev, el);
+            }
+          });
+        }
         if (el.tagName === "INPUT" && el.type === "number") {
           el.addEventListener("change", (ev) => this._onAct(ev, el));
         }
