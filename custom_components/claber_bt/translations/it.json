@@ -25,18 +25,19 @@
     "step": {
       "init": {
         "title": "Opzioni Claber BT",
-        "description": "I comandi Hydro ({scope}) usano autenticazione derivata dal MAC, senza PIN. La sorgente Bluetooth preferita è opzionale. Questa integrazione non crea automazioni e non espone entità a HomeKit o Assist.",
+        "description": "Il rimessaggio invernale mette in pausa gli aggiornamenti BLE e blocca i comandi di questo dispositivo finché non lo disattivi. È un'impostazione manuale, due volte l'anno. Lo stato torna solo dopo un nuovo advert. {extra}",
         "data": {
+          "winter_storage": "Rimessaggio invernale",
           "preferred_bluetooth_source": "Id sorgente Bluetooth preferita (opzionale; vuoto = ultima sorgente adapter/proxy connectable)"
+        },
+        "data_description": {
+          "winter_storage": "Mette in pausa questo dispositivo finché non lo disattivi. I comandi vengono rifiutati e le altre entità restano non disponibili."
         }
       }
-    },
-    "abort": {
-      "options_only_hydro": "Le opzioni comando sono disponibili solo per voci hydro (Hydro-4 BT, Controller-4 BT, Elettra-BT)."
     }
   },
   "entity": {
-    "switch": {
+    "binary_sensor": {
       "winter_storage": {
         "name": "Rimessaggio invernale"
       }

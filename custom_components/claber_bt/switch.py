@@ -10,7 +10,6 @@ import logging
 from typing import Any
 
 from homeassistant.components.switch import SwitchEntity
-from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.device_registry import CONNECTION_BLUETOOTH, DeviceInfo
@@ -35,7 +34,6 @@ from .program_store import ProgramStore
 from .winter import (
     WinterAvailability,
     advert_snapshot_available,
-    async_set_winter_storage,
     is_winter_storage,
     resume_generation,
 )
@@ -62,11 +60,10 @@ async def async_setup_entry(
     entry: ClaberBTConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
-    # Winter storage exists on every device kind, including Rain.
-    entities: list[SwitchEntity] = [ClaberWinterStorageSwitch(hass, entry)]
+    # Winter storage is an options-flow toggle, not a switch entity.
     if not is_hydro_family(entry.data.get(CONF_DEVICE_KIND)):
-        async_add_entities(entities)
         return
+    entities: list[SwitchEntity] = []
     store = hass.data[DOMAIN][entry.entry_id]
     ps: ProgramStore = store.setdefault("program_store", ProgramStore())
     entities.append(ClaberAutoModeSwitch(hass, entry))
@@ -206,45 +203,6 @@ class ClaberProgramStartEnableSwitch(_ProgramEntityBase):
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         await self._apply("start", (self._slot, None))
-
-
-class ClaberWinterStorageSwitch(SwitchEntity):
-    """Per-device winter storage. Stays available so it can be turned off."""
-
-    _attr_has_entity_name = True
-    _attr_translation_key = "winter_storage"
-    _attr_entity_category = EntityCategory.CONFIG
-    _attr_icon = "mdi:snowflake"
-    _attr_should_poll = False
-
-    def __init__(self, hass: HomeAssistant, entry: ClaberBTConfigEntry) -> None:
-        self.hass = hass
-        self._entry = entry
-        address = entry.unique_id
-        assert address is not None
-        self._attr_unique_id = f"{address}_winter_storage"
-        self._attr_device_info = _device_info(entry)
-
-    @property
-    def available(self) -> bool:
-        # Winter storage must not take this switch away; HA's own
-        # added/enabled check still applies.
-        try:
-            return bool(super().available)
-        except AttributeError:
-            return True
-
-    @property
-    def is_on(self) -> bool | None:
-        return is_winter_storage(self.hass, self._entry.entry_id)
-
-    async def async_turn_on(self, **kwargs: Any) -> None:
-        await async_set_winter_storage(self.hass, self._entry, True)
-        self.async_write_ha_state()
-
-    async def async_turn_off(self, **kwargs: Any) -> None:
-        await async_set_winter_storage(self.hass, self._entry, False)
-        self.async_write_ha_state()
 
 
 class ClaberAutoModeSwitch(WinterAvailability, SwitchEntity):

@@ -121,6 +121,7 @@ def test_winter_on_drops_adverts_and_entities_are_unavailable():
     parser = _load("parser")
     valve_mod = _load("valve")
     sensor_mod = _load("sensor")
+    binary_mod = _load("binary_sensor")
     switch_mod = _load("switch")
     const = _load("const")
     hass = _hass()
@@ -148,10 +149,12 @@ def test_winter_on_drops_adverts_and_entities_are_unavailable():
     sensor.processor = SimpleNamespace(coordinator=coordinator)
     assert sensor.available is False
 
-    winter_switch = switch_mod.ClaberWinterStorageSwitch(hass, entry)
-    assert winter_switch.available is True
-    assert winter_switch.is_on is True
-    assert winter_switch._attr_unique_id == f"{ADDRESS}_winter_storage"
+    assert not hasattr(switch_mod, "ClaberWinterStorageSwitch")
+    winter_flag = binary_mod.ClaberWinterStorageBinarySensor(hass, entry)
+    assert winter_flag.available is True
+    assert winter_flag.is_on is True
+    assert winter_flag._attr_unique_id == f"{ADDRESS}_winter_storage"
+    assert winter_flag._attr_entity_category == "diagnostic"
 
 
 def test_commands_refused_without_calling_gatt():
@@ -217,6 +220,7 @@ def test_turning_off_waits_for_a_fresh_advert():
     parser = _load("parser")
     valve_mod = _load("valve")
     sensor_mod = _load("sensor")
+    binary_mod = _load("binary_sensor")
     switch_mod = _load("switch")
     const = _load("const")
     hass = _hass()
@@ -259,9 +263,13 @@ def test_turning_off_waits_for_a_fresh_advert():
         assert valve.available is False
         assert sensor.available is False
         assert auto.available is False
-        assert switch_mod.ClaberWinterStorageSwitch(hass, entry).available is True
+        winter_flag = binary_mod.ClaberWinterStorageBinarySensor(hass, entry)
+        assert winter_flag.available is True
+        assert winter_flag.is_on is True
 
         await winter.async_set_winter_storage(hass, entry, False)
+        assert winter_flag.available is True
+        assert winter_flag.is_on is False
         assert started["n"] == 1
         assert winter.is_winter_storage(hass, "hydro") is False
         assert valve.available is False
@@ -350,7 +358,7 @@ def test_setup_with_winter_on_does_not_listen_or_reconcile():
         bt.async_last_service_info = previous
 
 
-def test_rain_and_hydro_each_expose_the_winter_switch():
+def test_switch_platform_no_longer_creates_winter_storage():
     switch_mod = _load("switch")
     const = _load("const")
 
@@ -368,15 +376,14 @@ def test_rain_and_hydro_each_expose_the_winter_switch():
 
     rain = asyncio.run(_setup("rain_sensor", RAIN_ADDRESS, "rain"))
     hydro = asyncio.run(_setup("hydro4", ADDRESS, "hydro"))
-    assert len(rain) == 1
-    assert rain[0]._attr_unique_id == f"{RAIN_ADDRESS}_winter_storage"
-    assert rain[0]._attr_translation_key == "winter_storage"
+    assert rain == []
+    assert not hasattr(switch_mod, "ClaberWinterStorageSwitch")
     winter_ids = [
         ent._attr_unique_id
         for ent in hydro
         if str(getattr(ent, "_attr_unique_id", "")).endswith("_winter_storage")
     ]
-    assert winter_ids == [f"{ADDRESS}_winter_storage"]
+    assert winter_ids == []
     assert len(hydro) > 1
 
 

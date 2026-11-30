@@ -2,8 +2,9 @@
 
 The flag lives in config-entry options so it is known at coordinator start,
 before the first advert or cache reconcile. RestoreEntity state is too late
-for that. This is not Home Assistant's device/entity disable: disabling the
-HA device would hide this switch and would not reliably stop listening.
+for that. The control is the integration options flow (the gear icon), not
+an entity: this is a manual twice-a-year action. Disabling the Home
+Assistant device is not a substitute; it does not reliably stop listening.
 """
 
 from __future__ import annotations
@@ -200,8 +201,9 @@ def entry_id_for_coordinator(hass: Any, coordinator: Any) -> str | None:
 class WinterAvailability:
     """Mixin: unavailable during winter storage and until a fresh advert.
 
-    Not for the winter switch, and not for entities that cache advert
-    snapshots (valves, Auto mode). Those override ``available``.
+    Not for the diagnostic winter-storage binary sensor, and not for
+    entities that cache advert snapshots (valves, Auto mode). Those
+    override ``available``.
     """
 
     def _winter_entry_id(self) -> str:
@@ -225,19 +227,32 @@ class WinterAvailability:
             remover(unsub)
 
 
-async def async_set_winter_storage(hass: Any, entry: Any, enabled: bool) -> None:
-    """Persist the flag and apply it immediately (no entry reload)."""
-    enabled = bool(enabled)
+def _persist_winter_option(hass: Any, entry: Any, enabled: bool) -> None:
     options = dict(getattr(entry, "options", None) or {})
-    options[OPTION_WINTER_STORAGE] = enabled
+    options[OPTION_WINTER_STORAGE] = bool(enabled)
     updater = getattr(getattr(hass, "config_entries", None), "async_update_entry", None)
     if callable(updater):
         updater(entry, options=options)
     else:
         entry.options = options
 
+
+def apply_winter_runtime(hass: Any, entry: Any, enabled: bool) -> bool:
+    """Apply the flag in memory. Return True when the state changed.
+
+    No-op when the store already matches, so an options-update listener can
+    run after ``async_set_winter_storage`` without arming the fresh-advert
+    gate twice. Turning the flag off only waits for a fresh advert when it
+    was previously on.
+    """
+    enabled = bool(enabled)
     store = _store(hass, entry.entry_id)
     store["entry"] = entry
+    had_previous = "winter_storage" in store
+    previous = bool(store.get("winter_storage")) if had_previous else None
+    if previous is enabled:
+        return False
+
     store["winter_storage"] = enabled
     device_data = store.get("device_data")
     address = getattr(entry, "unique_id", None)
@@ -255,7 +270,7 @@ async def async_set_winter_storage(hass: Any, entry: Any, enabled: bool) -> None
             "claber_bt winter storage on for %s; BLE adverts and commands paused",
             address,
         )
-    else:
+    elif previous:
         store["resume_generation"] = resume_generation(hass, entry.entry_id) + 1
         store["fresh_generation"] = 0
         if device_data is not None and hasattr(device_data, "arm_fresh_advert_gate"):
@@ -268,3 +283,26 @@ async def async_set_winter_storage(hass: Any, entry: Any, enabled: bool) -> None
             address,
         )
     notify_availability(hass, entry.entry_id)
+    return True
+
+
+async def async_apply_winter_option(hass: Any, entry: Any) -> None:
+    """Apply ``options.winter_storage`` without reloading the config entry.
+
+    A reload would drop the in-memory fresh-advert gate and show the last
+    autumn snapshot. ``preferred_bluetooth_source`` is read from options
+    when a command runs, so it does not need a reload either.
+    """
+    enabled = bool((getattr(entry, "options", None) or {}).get(OPTION_WINTER_STORAGE))
+    apply_winter_runtime(hass, entry, enabled)
+
+
+async def async_set_winter_storage(hass: Any, entry: Any, enabled: bool) -> None:
+    """Persist the flag and apply it immediately (no entry reload).
+
+    Runtime is updated before options so a synchronous update listener sees
+    the store already matching and does not apply the transition twice.
+    """
+    enabled = bool(enabled)
+    apply_winter_runtime(hass, entry, enabled)
+    _persist_winter_option(hass, entry, enabled)

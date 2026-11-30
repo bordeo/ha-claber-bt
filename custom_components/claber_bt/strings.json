@@ -25,18 +25,19 @@
     "step": {
       "init": {
         "title": "Claber BT options",
-        "description": "Hydro commands ({scope}) use MAC-derived auth only, with no PIN. An optional preferred Bluetooth source pins the connect path. This integration creates no automations and does not expose entities to HomeKit or Assist.",
+        "description": "Winter storage pauses BLE updates and blocks commands for this device until you turn it off. It is a manual setting, used twice a year. Status comes back only after a new advert. {extra}",
         "data": {
+          "winter_storage": "Winter storage",
           "preferred_bluetooth_source": "Preferred Bluetooth source id (optional; leave empty to use the last connectable Bluetooth adapter or proxy source)"
+        },
+        "data_description": {
+          "winter_storage": "Pauses this device until you turn it off. Commands are refused and other entities stay unavailable."
         }
       }
-    },
-    "abort": {
-      "options_only_hydro": "Command options are only available for Hydro-family entries (Hydro-4 BT, Controller-4 BT, Elettra-BT)."
     }
   },
   "entity": {
-    "switch": {
+    "binary_sensor": {
       "winter_storage": {
         "name": "Winter storage"
       }

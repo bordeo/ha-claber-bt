@@ -30,6 +30,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from . import ClaberBTConfigEntry
 from .const import (
+    CONF_DEVICE_KIND,
     DOMAIN,
     DEVICE_KIND_RAIN,
     is_hydro_family,
@@ -38,7 +39,12 @@ from .const import (
     MODEL_NUMBERS,
 )
 from .parser import ClaberUpdate
-from .winter import device_entities_available, entry_id_for_coordinator, track_availability
+from .winter import (
+    device_entities_available,
+    entry_id_for_coordinator,
+    is_winter_storage,
+    track_availability,
+)
 
 _RAIN_BINARY: dict[str, BinarySensorEntityDescription] = {
     "raining": BinarySensorEntityDescription(
@@ -167,12 +173,73 @@ def binary_sensor_update_to_bluetooth_data_update(
     )
 
 
+def _entry_device_info(entry: ClaberBTConfigEntry):
+    address = entry.unique_id
+    assert address is not None
+    kind = entry.data[CONF_DEVICE_KIND]
+    return DeviceInfo(
+        name=f"{MODEL_NAMES.get(kind, 'Claber')} {address}",
+        manufacturer=MANUFACTURER,
+        model=MODEL_NAMES.get(kind, kind),
+        model_id=MODEL_NUMBERS.get(kind),
+        connections={(CONNECTION_BLUETOOTH, address)},
+        identifiers={(DOMAIN, address)},
+    )
+
+
+class ClaberWinterStorageBinarySensor(BinarySensorEntity):
+    """Diagnostic flag the Lovelace card reads while winter storage is on.
+
+    Stays available on purpose. The options flow is the control; this entity
+    has no turn_on service. Other entities go unavailable, so the card cannot
+    learn the flag from them.
+    """
+
+    _attr_has_entity_name = True
+    _attr_translation_key = "winter_storage"
+    _attr_suggested_object_id = "winter_storage"
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_icon = "mdi:snowflake"
+    _attr_should_poll = False
+
+    def __init__(self, hass: HomeAssistant, entry: ClaberBTConfigEntry) -> None:
+        self.hass = hass
+        self._entry = entry
+        address = entry.unique_id
+        assert address is not None
+        self._attr_unique_id = f"{address}_winter_storage"
+        self._attr_device_info = _entry_device_info(entry)
+
+    @property
+    def available(self) -> bool:
+        # Winter storage must not take this sensor away. HA's own
+        # added/enabled check still applies.
+        try:
+            return bool(super().available)
+        except AttributeError:
+            return True
+
+    @property
+    def is_on(self) -> bool:
+        return is_winter_storage(self.hass, self._entry.entry_id)
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        unsub = track_availability(
+            self.hass, self._entry.entry_id, self.async_write_ha_state
+        )
+        remover = getattr(self, "async_on_remove", None)
+        if callable(remover):
+            remover(unsub)
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: ClaberBTConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Set up Claber BT binary sensors from a config entry."""
+    async_add_entities([ClaberWinterStorageBinarySensor(hass, entry)])
     coordinator = entry.runtime_data
     processor = PassiveBluetoothDataProcessor(
         binary_sensor_update_to_bluetooth_data_update
