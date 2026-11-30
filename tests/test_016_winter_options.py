@@ -350,6 +350,9 @@ def test_card_reads_winter_binary_sensor_and_draws_an_ice_overlay():
         assert "switch.${dev}_${suf}" not in text
         assert 'class="pane is-winter"' in text
         assert 'class="ice"' in text
+        assert 'class="ice-hint"' in text
+        assert "device options" in text
+        assert 'title="' not in text.split("_iceOverlay")[1].split("_wrapPane")[0]
         assert "pointer-events:none" in text
         assert "prefers-reduced-motion" in text
         assert "winterStorage" in text

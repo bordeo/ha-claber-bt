@@ -76,7 +76,7 @@
       startProgramNowQ: "Start Program {letter} now?",
       activeLine: "Active · Line {lines}",
       winterStorage: "Winter storage",
-      winterStorageHint: "This device is in winter storage. Controls stay visible but do not respond until you turn Winter storage off in the device options.",
+      winterStorageHint: "Controls stay visible but do not respond. Turn Winter storage off in the device options.",
       dayLabels: { lun: "Mon", mar: "Tue", mer: "Wed", gio: "Thu", ven: "Fri", sab: "Sat", dom: "Sun" },
       cardDescription: "Claber Hydro-4 / Rain Sensor card",
     },
@@ -121,7 +121,7 @@
       startProgramNowQ: "Avviare ora Programma {letter}?",
       activeLine: "Attivo · Linea {lines}",
       winterStorage: "Rimessaggio invernale",
-      winterStorageHint: "Dispositivo in rimessaggio invernale. I comandi restano visibili ma non rispondono finché non disattivi Rimessaggio invernale nelle opzioni del dispositivo.",
+      winterStorageHint: "I comandi restano visibili ma non rispondono. Disattiva Rimessaggio invernale nelle opzioni del dispositivo.",
       dayLabels: { lun: "Lun", mar: "Mar", mer: "Mer", gio: "Gio", ven: "Ven", sab: "Sab", dom: "Dom" },
       cardDescription: "Claber Hydro-4 / Rain Sensor, stile app myClaber",
     },
@@ -154,10 +154,11 @@
     radial-gradient(circle at 74% 36%, rgba(255,255,255,.75) 0 1px, transparent 2px),
     radial-gradient(circle at 42% 72%, rgba(255,255,255,.6) 0 1px, transparent 2px);
   background-size:200px 200px, 240px 240px, 86px 86px, 120px 120px, 64px 64px}
-.ice-badge{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);display:flex;align-items:center;gap:8px;
-  padding:8px 14px;border-radius:999px;background:rgba(255,255,255,.78);border:1px solid rgba(176,208,232,.95);
-  color:#1a4f7a;font-weight:700;font-size:14px;letter-spacing:.01em;box-shadow:0 8px 22px rgba(70,120,160,.16);
-  backdrop-filter:blur(8px)}
+.ice-badge{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:6px;
+  max-width:min(280px,88%);padding:10px 14px;border-radius:16px;background:rgba(255,255,255,.82);border:1px solid rgba(176,208,232,.95);
+  color:#1a4f7a;text-align:center;box-shadow:0 8px 22px rgba(70,120,160,.16);backdrop-filter:blur(8px)}
+.ice-badge-row{display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px;letter-spacing:.01em}
+.ice-hint{margin:0;font-weight:500;font-size:12px;line-height:1.35;color:#3d6a8c}
 .ice-flake{width:18px;height:18px;display:block;flex-shrink:0}
 @media (prefers-reduced-motion: reduce){
   .ice,.ice-badge,.pane.is-winter .card{transition:none;animation:none}
@@ -567,10 +568,13 @@
     _iceOverlay() {
       const label = this._t("winterStorage");
       const hint = this._t("winterStorageHint");
-      return `<div class="ice" role="status" title="${this._escape(hint)}">
-        <div class="ice-badge" title="${this._escape(hint)}">
-          <svg class="ice-flake" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.79 13.95 18.46 14.57 16.46 13.44V10.56L18.46 9.43 20.79 10.05 21.31 8.12 19.54 7.65 20 5.88 18.07 5.36 17.45 7.69 15.45 8.82 13 7.38V5.12L14.71 3.41 13.29 2 12 3.29 10.71 2 9.29 3.41 11 5.12V7.38L8.5 8.82 6.5 7.69 5.92 5.36 4 5.88 4.47 7.65 2.7 8.12 3.22 10.05 5.55 9.43 7.55 10.56V13.44L5.55 14.57 3.22 13.95 2.7 15.88 4.47 16.35 4 18.12 5.93 18.64 6.55 16.31 8.55 15.18 11 16.62V18.88L9.29 20.59 10.71 22 12 20.71 13.29 22 14.71 20.59 13 18.88V16.62L15.5 15.18 17.5 16.31 18.12 18.64 20 18.12 19.53 16.35 21.3 15.88 20.79 13.95Z"/></svg>
-          <span class="ice-label">${this._escape(label)}</span>
+      return `<div class="ice" role="status">
+        <div class="ice-badge">
+          <div class="ice-badge-row">
+            <svg class="ice-flake" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.79 13.95 18.46 14.57 16.46 13.44V10.56L18.46 9.43 20.79 10.05 21.31 8.12 19.54 7.65 20 5.88 18.07 5.36 17.45 7.69 15.45 8.82 13 7.38V5.12L14.71 3.41 13.29 2 12 3.29 10.71 2 9.29 3.41 11 5.12V7.38L8.5 8.82 6.5 7.69 5.92 5.36 4 5.88 4.47 7.65 2.7 8.12 3.22 10.05 5.55 9.43 7.55 10.56V13.44L5.55 14.57 3.22 13.95 2.7 15.88 4.47 16.35 4 18.12 5.93 18.64 6.55 16.31 8.55 15.18 11 16.62V18.88L9.29 20.59 10.71 22 12 20.71 13.29 22 14.71 20.59 13 18.88V16.62L15.5 15.18 17.5 16.31 18.12 18.64 20 18.12 19.53 16.35 21.3 15.88 20.79 13.95Z"/></svg>
+            <span class="ice-label">${this._escape(label)}</span>
+          </div>
+          <p class="ice-hint">${this._escape(hint)}</p>
         </div>
       </div>`;
     }
