@@ -102,6 +102,8 @@ Program "start now" is exposed as buttons (and from the card), not as a separate
 
 ![Winter storage](docs/images/card-winter.png)
 
+![Winter storage on Rain Sensor](docs/images/card-winter-rain.png)
+
 ![Pending line start](docs/images/card-main-pending.png)
 
 ![Manual irrigation](docs/images/card-manual.png)
