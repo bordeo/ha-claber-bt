@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 DOMAIN = "claber_bt"
-VERSION = "0.1.17"
+VERSION = "0.1.18"
 
 CONF_DEVICE_KIND = "device_kind"
 CONF_BLUETOOTH_SOURCE = "preferred_bluetooth_source"
