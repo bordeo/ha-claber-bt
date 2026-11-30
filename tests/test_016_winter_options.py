@@ -367,6 +367,7 @@ def test_card_reads_winter_binary_sensor_and_draws_an_ice_overlay():
         assert 'class="ice-hint"' in text
         assert "top:50%" in text
         assert "winter-below" not in text
+        assert ".winter-content{position:relative;z-index:0;display:flex;flex-direction:column;gap:12px}" in text
         assert "z-index:5" not in text
         assert "open the device page" in text
         assert "pagina del dispositivo" in text

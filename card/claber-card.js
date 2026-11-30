@@ -137,7 +137,7 @@
 .card{background:var(--c-card);border-radius:var(--r);padding:14px 16px;box-shadow:0 1px 2px rgba(0,0,0,.18);color:var(--c-text)}
 .pane{position:relative;display:flex;flex-direction:column;gap:12px;isolation:isolate}
 .pane.is-winter{pointer-events:none}
-.winter-content{position:relative;z-index:0}
+.winter-content{position:relative;z-index:0;display:flex;flex-direction:column;gap:12px}
 .pane.is-winter .dev-link{position:static;z-index:auto}
 .ice{position:absolute;inset:0;z-index:2;border-radius:var(--r);pointer-events:auto;cursor:pointer;overflow:hidden;
   background:
