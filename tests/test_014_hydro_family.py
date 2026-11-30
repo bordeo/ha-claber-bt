@@ -77,7 +77,7 @@ def test_supported_kinds_and_line_counts():
     assert const.MODEL_NUMBERS["elettrovalvola"] == "90843"
     assert const.MODEL_NAMES["modulo4"] == "Controller-4 BT"
     assert const.MODEL_NAMES["elettrovalvola"] == "Elettra-BT"
-    assert const.VERSION == "0.1.15"
+    assert const.VERSION == "0.1.16"
 
 
 def test_parser_accepts_hydro_family_kinds():

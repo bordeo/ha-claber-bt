@@ -200,11 +200,41 @@ def _install_stubs() -> None:
         def __init_subclass__(cls, **kwargs):
             return super().__init_subclass__()
 
-    class OptionsFlowWithReload:
+    class _FlowResultMixin:
+        def async_show_form(
+            self,
+            *,
+            step_id,
+            data_schema=None,
+            errors=None,
+            description_placeholders=None,
+            last_step=None,
+        ):
+            return {
+                "type": "form",
+                "step_id": step_id,
+                "data_schema": data_schema,
+                "errors": errors or {},
+                "description_placeholders": description_placeholders,
+                "last_step": last_step,
+            }
+
+        def async_create_entry(self, *, title, data, **kwargs):
+            return {"type": "create_entry", "title": title, "data": dict(data)}
+
+        def async_abort(self, *, reason, **kwargs):
+            return {"type": "abort", "reason": reason}
+
+    class OptionsFlow(_FlowResultMixin):
+        pass
+
+    class OptionsFlowWithReload(OptionsFlow):
         pass
 
     config_entries.ConfigEntry = ConfigEntry
     config_entries.ConfigFlow = ConfigFlow
+    config_entries.ConfigFlowResult = dict
+    config_entries.OptionsFlow = OptionsFlow
     config_entries.OptionsFlowWithReload = OptionsFlowWithReload
 
     # --- exceptions ---
@@ -219,6 +249,8 @@ def _install_stubs() -> None:
         ACTIVE = "active"
 
     bt.BluetoothScanningMode = BluetoothScanningMode
+    bt.BluetoothServiceInfoBleak = type("BluetoothServiceInfoBleak", (), {})
+    bt.async_discovered_service_info = lambda *a, **k: []
     bt.async_last_service_info = lambda *a, **k: None
     bt.async_ble_device_from_address = lambda *a, **k: None
     bt.async_scanner_devices_by_address = lambda *a, **k: []
@@ -230,7 +262,12 @@ def _install_stubs() -> None:
             return cls
 
     class PassiveBluetoothDataProcessor(_Subscriptable):
-        pass
+        def __init__(self, *args, **kwargs) -> None:
+            self.args = args
+            self.kwargs = kwargs
+
+        def async_add_entities_listener(self, _cls, _adder):
+            return lambda: None
 
     class PassiveBluetoothDataUpdate(dict):
         def __init__(self, *args, **kwargs):
@@ -260,6 +297,9 @@ def _install_stubs() -> None:
                 self.stop_count += 1
 
             return _stop
+
+        def async_register_processor(self, _processor, _description):
+            return lambda: None
 
     pup.PassiveBluetoothDataProcessor = PassiveBluetoothDataProcessor
     pup.PassiveBluetoothDataUpdate = PassiveBluetoothDataUpdate

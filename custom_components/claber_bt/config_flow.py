@@ -23,10 +23,11 @@ from homeassistant.config_entries import (
     ConfigEntry,
     ConfigFlow,
     ConfigFlowResult,
-    OptionsFlowWithReload,
+    OptionsFlow,
 )
 from homeassistant.const import CONF_ADDRESS
 from homeassistant.core import callback
+from homeassistant.helpers import config_validation as cv
 
 from .claber_passive import DecodeError, classify, msd_from_service_info
 from .const import (
@@ -35,6 +36,7 @@ from .const import (
     DEVICE_KIND_RAIN,
     DOMAIN,
     MODEL_NAMES,
+    OPTION_WINTER_STORAGE,
     SUPPORTED_DEVICE_KINDS,
     is_hydro_family,
     manual_lines_for_kind,
@@ -181,39 +183,72 @@ class ClaberBTConfigFlow(ConfigFlow, domain=DOMAIN):
         return ClaberBTOptionsFlow()
 
 
-class ClaberBTOptionsFlow(OptionsFlowWithReload):
-    """Options: optional preferred Bluetooth source for hydro-family commands."""
+class ClaberBTOptionsFlow(OptionsFlow):
+    """Per-device options, including winter storage.
+
+    Not OptionsFlowWithReload: a reload would drop the in-memory fresh-advert
+    gate and show the last autumn snapshot. Setup registers an options update
+    listener that applies ``winter_storage`` live. The preferred Bluetooth
+    source is read from options when a command runs.
+    """
+
+    def _merged_options(self, user_input: dict[str, Any], *, hydro: bool) -> dict[str, Any]:
+        """Merge the form onto the existing options dict.
+
+        Replacing the dict would drop ``winter_storage`` (and any other key)
+        the form did not resubmit.
+        """
+        current = dict(self.config_entry.options or {})
+        merged = dict(current)
+        if OPTION_WINTER_STORAGE in user_input:
+            merged[OPTION_WINTER_STORAGE] = bool(user_input.get(OPTION_WINTER_STORAGE))
+        elif OPTION_WINTER_STORAGE in current:
+            merged[OPTION_WINTER_STORAGE] = bool(current.get(OPTION_WINTER_STORAGE))
+        if hydro and CONF_BLUETOOTH_SOURCE in user_input:
+            source = str(user_input.get(CONF_BLUETOOTH_SOURCE) or "").strip()
+            if source:
+                merged[CONF_BLUETOOTH_SOURCE] = source
+            else:
+                merged.pop(CONF_BLUETOOTH_SOURCE, None)
+        return merged
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         kind = self.config_entry.data.get(CONF_DEVICE_KIND)
-        if not is_hydro_family(kind):
-            return self.async_abort(reason="options_only_hydro")
+        hydro = is_hydro_family(kind)
+        current = dict(self.config_entry.options or {})
 
         if user_input is not None:
-            source = str(user_input.get(CONF_BLUETOOTH_SOURCE) or "").strip()
             return self.async_create_entry(
                 title="",
-                data={**({CONF_BLUETOOTH_SOURCE: source} if source else {})},
+                data=self._merged_options(user_input, hydro=hydro),
             )
 
-        lines = manual_lines_for_kind(kind)
-        if lines == (1,):
-            scope = "linea 1, durata 1-120 min, stop globale; auth MAC; nessun PIN"
+        schema: dict[Any, Any] = {
+            vol.Required(
+                OPTION_WINTER_STORAGE,
+                default=bool(current.get(OPTION_WINTER_STORAGE, False)),
+            ): cv.boolean,
+        }
+        if hydro:
+            schema[
+                vol.Optional(
+                    CONF_BLUETOOTH_SOURCE,
+                    default=current.get(CONF_BLUETOOTH_SOURCE) or "",
+                )
+            ] = str
+            lines = manual_lines_for_kind(kind)
+            if lines == (1,):
+                scope = "linea 1, durata 1-120 min, stop globale; auth MAC; nessun PIN"
+            else:
+                scope = "linee 1-4, durata 1-120 min, stop globale; auth MAC; nessun PIN"
+            extra = scope
         else:
-            scope = "linee 1-4, durata 1-120 min, stop globale; auth MAC; nessun PIN"
+            extra = ""
 
         return self.async_show_form(
             step_id="init",
-            data_schema=vol.Schema(
-                {
-                    vol.Optional(
-                        CONF_BLUETOOTH_SOURCE,
-                        default=self.config_entry.options.get(CONF_BLUETOOTH_SOURCE)
-                        or "",
-                    ): str,
-                }
-            ),
-            description_placeholders={"scope": scope},
+            data_schema=vol.Schema(schema),
+            description_placeholders={"extra": extra},
         )

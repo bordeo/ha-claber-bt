@@ -151,7 +151,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ClaberBTConfigEntry) -> 
     # connectable=False: receive ads from non-connectable scanner paths
     # (ESPHome proxy PASSIVE often reports connectable=False even for ADV_IND).
     # The coordinator is always constructed. Listening stays off while winter
-    # storage is on, and starts again when the switch is turned off.
+    # storage is on, and starts again when the option is turned off.
     def _update_method(service_info) -> ClaberUpdate:
         if advert_should_be_dropped(hass, entry.entry_id, device_data, service_info):
             return ignored_advert_update(device_data, service_info)
@@ -299,7 +299,21 @@ async def async_setup_entry(hass: HomeAssistant, entry: ClaberBTConfigEntry) -> 
         unregister_prog = await async_register_program_services(hass, entry.entry_id)
         entry.async_on_unload(unregister_prog)
 
+    # Live options apply. A reload would drop the fresh-advert gate.
+    add_update_listener = getattr(entry, "add_update_listener", None)
+    if callable(add_update_listener):
+        unsub_options = add_update_listener(async_options_updated)
+        if callable(unsub_options):
+            entry.async_on_unload(unsub_options)
+
     return True
+
+
+async def async_options_updated(hass: HomeAssistant, entry: ClaberBTConfigEntry) -> None:
+    """Apply option edits immediately, without reloading the entry."""
+    from .winter import async_apply_winter_option
+
+    await async_apply_winter_option(hass, entry)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ClaberBTConfigEntry) -> bool:

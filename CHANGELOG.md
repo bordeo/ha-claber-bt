@@ -5,6 +5,20 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.16] - 2026-11-30
+
+### Changed
+
+- Winter storage (Rimessaggio invernale / Winter storage) is now a toggle in the integration options, the gear icon on each device. It still pauses BLE updates, refuses commands, and marks the other entities unavailable until a new advert arrives after it is turned off
+- Existing `winter_storage` options are kept. Saving Hydro options merges with the current options instead of replacing them
+- Rain Sensor has an options form with the same winter storage toggle
+- Lovelace card draws a frost overlay while winter storage is on. Controls stay visible underneath and do not respond. The device-page link still works
+- The card reads a diagnostic Winter storage binary sensor that stays available. The old switch entity is removed on setup
+
+### Removed
+
+- Winter storage switch entity (`{mac}_winter_storage`)
+
 ## [0.1.15] - 2026-11-29
 
 ### Added
@@ -72,6 +86,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Rain uses the same cache reconcile as Hydro
 - Hydro lines are `valve` with device class water; remaining time is a timestamp
 
+[0.1.16]: https://github.com/bordeo/ha-claber-bt/releases/tag/v0.1.16
 [0.1.15]: https://github.com/bordeo/ha-claber-bt/releases/tag/v0.1.15
 [0.1.14]: https://github.com/bordeo/ha-claber-bt/releases/tag/v0.1.14
 [0.1.13]: https://github.com/bordeo/ha-claber-bt/releases/tag/v0.1.13
